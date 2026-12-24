@@ -56,6 +56,26 @@ struct Private {
     bytes: u64,
 }
 
+/// Open a folder. macOS refuses paths of 1,024 bytes or more, so those are walked in steps.
+fn open_dir(path: &CStr) -> i32 {
+    let how = libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC;
+    let limit = libc::PATH_MAX as usize - 1;
+    let mut rest = path.to_bytes();
+    let mut at = libc::AT_FDCWD;
+    loop {
+        let cut = if rest.len() <= limit { rest.len() } else { rest[..limit].iter().rposition(|&c| c == b'/').unwrap_or(limit) };
+        let step = CString::new(&rest[..cut]).unwrap_or_default();
+        let fd = unsafe { libc::openat(at, step.as_ptr(), how) };
+        if at != libc::AT_FDCWD {
+            unsafe { libc::close(at) };
+        }
+        if fd < 0 || cut == rest.len() {
+            return fd;
+        }
+        (at, rest) = (fd, &rest[cut + 1..]);
+    }
+}
+
 /// What deleting this file alone frees. Working that out is slow, so only files that share are asked.
 fn private_size(fd: i32, name: &[u8]) -> Option<u64> {
     let name = CString::new(name).ok()?;
@@ -216,7 +236,7 @@ impl Reader<'_> {
 #[allow(clippy::too_many_arguments)]
 fn read_dir(id: u32, path: &CStr, next: &AtomicU32, dev: i32, big: u64, held: bool, buf: &mut [u8], out: &mut Found, progress: &Progress) -> Vec<(u32, CString)> {
     let mut kids = Vec::new();
-    let fd = unsafe { libc::open(path.as_ptr(), libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC) };
+    let fd = open_dir(path);
     if fd < 0 {
         out.unreadable.push(id);
         return kids;
@@ -273,9 +293,6 @@ fn read_dir(id: u32, path: &CStr, next: &AtomicU32, dev: i32, big: u64, held: bo
                         full.push(b'/');
                     }
                     full.extend_from_slice(name);
-                    if full.len() >= libc::PATH_MAX as usize {
-                        full = format!("/.vol/{dev}/{file_id}").into_bytes(); // macOS's short way to a folder too deep to spell out
-                    }
                     kids.push((kid, CString::new(full).unwrap()));
                 }
                 continue;
@@ -487,7 +504,7 @@ mod tests {
         f.write_all(&vec![7; 2 * MB as usize]).unwrap();
         f.sync_all().unwrap();
         // Deeper than any path macOS accepts, so it is built by stepping down.
-        let script = "import os,sys; os.chdir(sys.argv[1]); n='d'*200\nfor i in range(8): os.mkdir(n); os.chdir(n)\nopen('big','wb').write(os.urandom(5<<20)); os.sync()";
+        let script = "import os,sys; os.chdir(sys.argv[1]); n='d'*200\nfor i in range(12): os.mkdir(n); os.chdir(n)\nopen('big','wb').write(os.urandom(5<<20)); os.sync()";
         assert!(Command::new("python3").args(["-c", script]).arg(&root).status().unwrap().success());
         let t = scan(&root, 20 * MB, 3, false, &Progress { files: AtomicU64::new(0) }).unwrap();
         assert!(Command::new("rm").arg("-rf").arg(&root).status().unwrap().success());
