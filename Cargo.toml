@@ -3,7 +3,7 @@ name = "whydisk"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
-description = "Why is my Mac's disk full? A whole-disk map for people and coding agents, in the terminal."
+description = "See what is filling your Mac's disk and what you could delete to free space. An interactive disk usage chart for the terminal, with a skill for Claude Code."
 license = "MIT"
 repository = "https://github.com/NMitchem/whydisk"
 keywords = ["disk", "macos", "storage", "terminal", "agents"]
@@ -23,3 +23,6 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+[profile.dev]
+opt-level = 1 # the tests draw many large frames

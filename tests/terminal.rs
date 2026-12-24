@@ -137,7 +137,8 @@ impl Term {
     fn settle(&mut self) {
         let mut seen = usize::MAX;
         let mut quiet = Instant::now();
-        while quiet.elapsed() < Duration::from_millis(400) {
+        // Longer than the slowest machine takes to draw one sharp frame.
+        while quiet.elapsed() < Duration::from_millis(1500) {
             assert!(self.pump(50), "the program ended early");
             if self.all.len() != seen {
                 (seen, quiet) = (self.all.len(), Instant::now());
@@ -212,7 +213,7 @@ fn opens_explores_and_shows_folders_in_finder() {
     t.until("the guided tour", |t| t.shows("AI tools") && t.images.len() > 8 && t.images.last() == Some(&SHARP));
     t.send("\x1b[B"); // any key ends the tour
     t.settle();
-    for _ in 0..10 {
+    for _ in 0..40 {
         t.pump(50);
     }
     assert_eq!(t.images.len(), 0, "nothing should be drawn while nothing happens");

@@ -10,7 +10,7 @@ One scan accounts for the whole disk, so you don't need `du`. whydisk only reads
 | A new scan (usually under a minute, but allow five) | `whydisk` |
 | The biggest things in a folder, from the last scan | `whydisk ls PATH -n 20` |
 | What could go, what losing it costs, and its owner's own command | `whydisk spare` |
-| The same as data, in bytes | add `--json` |
+| The same as data, in bytes, and about eight times longer. The text is enough to answer with | add `--json` |
 
 Start with `whydisk --last` and `df -h /System/Volumes/Data`. Scan again if there is no saved scan, if free space has moved by more than 5 GB since, or if something was just deleted.
 
