@@ -1,0 +1,25 @@
+# Pushing a tag such as v0.1.0 builds one program for Apple silicon and Intel and attaches it to a release.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: test "v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)" = "$GITHUB_REF_NAME"
+      - run: cargo test --locked
+      - run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --locked --target aarch64-apple-darwin --target x86_64-apple-darwin
+          lipo -create -output whydisk target/aarch64-apple-darwin/release/whydisk target/x86_64-apple-darwin/release/whydisk
+          codesign --force --sign - whydisk
+          ./whydisk --version
+          tar czf whydisk-macos.tar.gz whydisk LICENSE
+          shasum -a 256 whydisk-macos.tar.gz | tee whydisk-macos.tar.gz.sha256
+      - run: gh release create "$GITHUB_REF_NAME" whydisk-macos.tar.gz whydisk-macos.tar.gz.sha256 --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

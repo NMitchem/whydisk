@@ -1,0 +1,45 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: cargo clippy --all-targets --locked -- -D warnings
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Scan a real Mac, first as root, as someone will
+        run: |
+          sudo target/release/whydisk > /dev/null
+          target/release/whydisk
+          target/release/whydisk --last --json > last.json
+          target/release/whydisk spare
+      - name: Check the numbers
+        run: |
+          python3 - <<'PY'
+          import json, os
+          d = json.load(open("last.json"))
+          group = {g["name"]: g["size"] for g in d["groups"]}
+          used = d["disk"]["used"]
+          print(d["files"], "files;", *(f"{n} {s / 2**30:.1f}" for n, s in group.items()))
+          assert d["previous"], "the scan made with sudo must be readable afterwards"
+          assert d["files"] > 100000
+          assert abs(sum(group.values()) - used) < used * 0.02, "the groups must add up to the used space"
+          assert group["Locked by macOS"] < used * 0.35, "too much is unexplained, so something was not counted"
+          folder = os.path.expanduser("~/Library/Application Support/whydisk")
+          assert all(os.stat(os.path.join(folder, f)).st_uid == os.getuid() for f in os.listdir(folder))
+          PY

@@ -1,0 +1,25 @@
+[package]
+name = "whydisk"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Why is my Mac's disk full? A whole-disk map for people and coding agents, in the terminal."
+license = "MIT"
+repository = "https://github.com/NMitchem/whydisk"
+keywords = ["disk", "macos", "storage", "terminal", "agents"]
+categories = ["command-line-utilities", "filesystem"]
+exclude = ["assets", ".github", "scripts"]
+
+[dependencies]
+flate2 = "1"
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
+unicode-width = "0.2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
