@@ -17,9 +17,15 @@ Cleaners delete for you, and disk analyzers list folder sizes. whydisk tells you
 macOS 14 or newer:
 
 ```sh
+brew install nmitchem/tap/whydisk
+whydisk view --demo
+```
+
+Without Homebrew:
+
+```sh
 mkdir -p ~/.local/bin
 curl -fsSL https://github.com/NMitchem/whydisk/releases/latest/download/whydisk-macos.tar.gz | tar xz -C ~/.local/bin whydisk
-whydisk view --demo
 ```
 
 Or with Rust: `cargo install --git https://github.com/NMitchem/whydisk`
